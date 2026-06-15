@@ -1,0 +1,506 @@
+```html
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GamerArena - Comunidad, Misiones y Sorteos</title>
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            slate: {
+              950: '#020617',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- React y ReactDOM CDN -->
+  <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+  
+  <!-- Babel CDN para compilar JSX en el navegador -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <style>
+    /* Estilos personalizados para suavizar las transiciones */
+    .transition-opacity {
+      transition: opacity 1000s ease-in-out;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
+
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    // Banners del carrusel con temáticas gaming
+    const CAROUSEL_IMAGES = [
+      {
+        title: "Call of Duty: Mobile",
+        subtitle: "Combates tácticos de alta intensidad",
+        url: "https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&q=80&w=1200",
+        color: "from-amber-600/80"
+      },
+      {
+        title: "Free Fire",
+        subtitle: "Sobrevive con estilo y domina el campo",
+        url: "https://images.unsplash.com/photo-1553481187-be93c21490a9?auto=format&fit=crop&q=80&w=1200",
+        color: "from-orange-600/80"
+      },
+      {
+        title: "Blood Strike",
+        subtitle: "Acción desenfrenada en Battle Royale moderno",
+        url: "https://images.unsplash.com/photo-1511512578047-dfb367046420?auto=format&fit=crop&q=80&w=1200",
+        color: "from-red-600/80"
+      }
+    ];
+
+    // Usuarios de simulación iniciales
+    const INITIAL_USERS = [
+      { id: "u1", username: "GhostTáctico", email: "ghost@cod.com", game: "Call of Duty", points: 1750, refCode: "GHOST99", referralsCount: 7, completedMissions: ["m1"] },
+      { id: "u2", username: "Alok_Pro", email: "alok@freefire.com", game: "Free Fire", points: 1250, refCode: "ALOKFF", referralsCount: 5, completedMissions: ["m2"] },
+      { id: "u3", username: "ViperStriker", email: "viper@strike.com", game: "Blood Strike", points: 1000, refCode: "VIPER88", referralsCount: 4, completedMissions: [] },
+      { id: "u4", username: "SlayerFPS", email: "slayer@gaming.com", game: "Call of Duty", points: 750, refCode: "SLAYER7", referralsCount: 3, completedMissions: ["m1", "m3"] }
+    ];
+
+    // Misiones iniciales por defecto configuradas exactamente con las comunidades solicitadas y 250 puntos cada una
+    const INITIAL_MISSIONS = [
+      {
+        id: "m1",
+        title: "Seguir grupo de WhatsApp de Free Fire",
+        description: "Únete a nuestro grupo oficial de Free Fire para recibir novedades instantáneas, organizar salas privadas y participar en sorteos rápidos de diamantes.",
+        points: 250,
+        link: "https://chat.whatsapp.com/invite/freefire-grupo-demo",
+        game: "Free Fire"
+      },
+      {
+        id: "m2",
+        title: "Seguir comunidad de WhatsApp de Free Fire",
+        description: "Forma parte del canal oficial de la comunidad de Free Fire para enterarte de códigos de canje, noticias de la agenda semanal y eventos.",
+        points: 250,
+        link: "https://chat.whatsapp.com/invite/freefire-comunidad-demo",
+        game: "Free Fire"
+      },
+      {
+        id: "m3",
+        title: "Seguir comunidad de Blood Strike",
+        description: "Únete a la comunidad oficial de Blood Strike en WhatsApp. Encuentra escuadras de forma inmediata, comparte tus mejores jugadas y recibe códigos de oro gratis.",
+        points: 250,
+        link: "https://chat.whatsapp.com/invite/bloodstrike-comunidad-demo",
+        game: "Blood Strike"
+      }
+    ];
+
+    const INITIAL_POSTS = [
+      {
+        id: "p1",
+        author: "Administrador",
+        type: "poll",
+        content: "¿Qué recompensa les gustaría ver más en los sorteos mensuales de la próxima temporada?",
+        image: "https://images.unsplash.com/photo-1612287230202-1bf1d85d1bdf?auto=format&fit=crop&q=80&w=800",
+        pollOptions: [
+          { text: "Pases Élite completos", votes: 42 },
+          { text: "Paquetes de 1000 Diamantes", votes: 89 },
+          { text: "Skins de armas Legendarias", votes: 61 }
+        ],
+        userVoted: null,
+        reactions: { "🔥": 124, "💖": 86, "🎉": 35 },
+        userReactions: [],
+        date: "Hace 2 horas"
+      },
+      {
+        id: "p2",
+        author: "Administrador",
+        type: "announcement",
+        content: "¡Bienvenidos a la plataforma oficial de GamerArena! Recuerden que por cada amigo que inviten usando su código de referencia único, obtendrán 250 puntos acumulables para canjear por entradas de sorteos. También pueden realizar misiones oficiales diarias de WhatsApp. ¡A compartir!",
+        image: "https://images.unsplash.com/photo-1538481199705-c710c4e965fc?auto=format&fit=crop&q=80&w=800",
+        reactions: { "🔥": 210, "👍": 150, "🎉": 182 },
+        userReactions: [],
+        date: "Ayer"
+      }
+    ];
+
+    function App() {
+      // --- Estados de Datos ---
+      const [users, setUsers] = useState(() => {
+        const saved = localStorage.getItem('g_platform_users_v4');
+        return saved ? JSON.parse(saved) : INITIAL_USERS;
+      });
+
+      const [currentUser, setCurrentUser] = useState(() => {
+        const saved = localStorage.getItem('g_platform_current_v4');
+        return saved ? JSON.parse(saved) : null;
+      });
+
+      const [communityPosts, setCommunityPosts] = useState(() => {
+        const saved = localStorage.getItem('g_platform_posts_v4');
+        return saved ? JSON.parse(saved) : INITIAL_POSTS;
+      });
+
+      const [giveaways, setGiveaways] = useState(() => {
+        const saved = localStorage.getItem('g_platform_giveaways_v4');
+        if (saved) return JSON.parse(saved);
+        return [
+          { id: "g1", title: "Pase de Batalla / Élite", type: "Pase Élite", description: "Válido para el pase activo de la temporada del juego que elijas.", cost: 250, participants: ["u1", "u2"], winner: null },
+          { id: "g2", title: "Mega Pack de Diamantes / CP", type: "Moneda de Juego", description: "1060 Diamantes para Free Fire / 1000 CP para COD Mobile / Equivalente en Blood Strike.", cost: 500, participants: ["u1"], winner: null },
+          { id: "g3", title: "Skin de Arma Premium", type: "Caja de Sorteo", description: "Cofre con skin permanente de nivel épico o superior a elección del ganador.", cost: 750, participants: ["u2"], winner: null }
+        ];
+      });
+
+      const [winnersHistory, setWinnersHistory] = useState(() => {
+        const saved = localStorage.getItem('g_platform_winners_v4');
+        return saved ? JSON.parse(saved) : [
+          { id: "wh1", date: "Sorteo Mayo 2026", prize: "Pase de Batalla COD Mobile", winnerName: "GhostTáctico" },
+          { id: "wh2", date: "Sorteo Mayo 2026", prize: "1060 Diamantes FF", winnerName: "Alok_Pro" }
+        ];
+      });
+
+      const [missions, setMissions] = useState(() => {
+        const saved = localStorage.getItem('g_platform_missions_v4');
+        return saved ? JSON.parse(saved) : INITIAL_MISSIONS;
+      });
+
+      // --- Navegación, Roles e Interfaz ---
+      const [activeTab, setActiveTab] = useState("inicio");
+      const [isAdminMode, setIsAdminMode] = useState(false);
+      const [adminPassword, setAdminPassword] = useState("");
+      const [isAdminAuthenticated, setIsAdminAuthenticated] = useState(false);
+      const [carouselIndex, setCarouselIndex] = useState(0);
+
+      // --- Formularios de Registro ---
+      const [regGame, setRegGame] = useState("Free Fire");
+      const [regEmail, setRegEmail] = useState("");
+      const [regUsername, setRegUsername] = useState("");
+      const [regReferralInput, setRegReferralInput] = useState("");
+      const [regError, setRegError] = useState("");
+      const [regSuccess, setRegSuccess] = useState("");
+
+      // --- Formularios Administrador (Publicación) ---
+      const [newPostType, setNewPostType] = useState("announcement");
+      const [newPostContent, setNewPostContent] = useState("");
+      const [newPostImage, setNewPostImage] = useState("");
+      const [newPostPollOptions, setNewPostPollOptions] = useState(["", ""]);
+
+      // --- Edición de Premios de Sorteos (Admin) ---
+      const [editingGiveaway, setEditingGiveaway] = useState(null);
+      const [editTitle, setEditTitle] = useState("");
+      const [editType, setEditType] = useState("");
+      const [editDescription, setEditDescription] = useState("");
+      const [editCost, setEditCost] = useState("");
+
+      // --- Edición y Creación de Misiones (Admin) ---
+      const [editingMission, setEditingMission] = useState(null);
+      const [editMName, setEditMName] = useState("");
+      const [editMDesc, setEditMDesc] = useState("");
+      const [editMPoints, setEditMPoints] = useState("");
+      const [editMLink, setEditMLink] = useState("");
+      const [editMGame, setEditMGame] = useState("Free Fire");
+
+      const [newMName, setNewMName] = useState("");
+      const [newMDesc, setNewMDesc] = useState("");
+      const [newMPoints, setNewMPoints] = useState("");
+      const [newMLink, setNewMLink] = useState("");
+      const [newMGame, setNewMGame] = useState("Free Fire");
+
+      // --- Persistencia en LocalStorage ---
+      useEffect(() => { localStorage.setItem('g_platform_users_v4', JSON.stringify(users)); }, [users]);
+      useEffect(() => { localStorage.setItem('g_platform_current_v4', JSON.stringify(currentUser)); }, [currentUser]);
+      useEffect(() => { localStorage.setItem('g_platform_posts_v4', JSON.stringify(communityPosts)); }, [communityPosts]);
+      useEffect(() => { localStorage.setItem('g_platform_giveaways_v4', JSON.stringify(giveaways)); }, [giveaways]);
+      useEffect(() => { localStorage.setItem('g_platform_winners_v4', JSON.stringify(winnersHistory)); }, [winnersHistory]);
+      useEffect(() => { localStorage.setItem('g_platform_missions_v4', JSON.stringify(missions)); }, [missions]);
+
+      // --- Efecto del Carrusel Automático (4 segundos) ---
+      useEffect(() => {
+        const timer = setInterval(() => {
+          setCarouselIndex((prev) => (prev + 1) % CAROUSEL_IMAGES.length);
+        }, 4000);
+        return () => clearInterval(timer);
+      }, []);
+
+      // --- Registro de Usuario ---
+      const handleRegister = (e) => {
+        e.preventDefault();
+        setRegError("");
+        setRegSuccess("");
+
+        if (!regEmail.trim() || !regUsername.trim()) {
+          setRegError("Por favor completa los campos de correo y nombre de usuario.");
+          return;
+        }
+
+        const exists = users.find(u => u.email.toLowerCase() === regEmail.toLowerCase());
+        if (exists) {
+          setCurrentUser(exists);
+          setRegSuccess(`¡Bienvenido de vuelta, ${exists.username}!`);
+          return;
+        }
+
+        let updatedUsers = [...users];
+
+        if (regReferralInput.trim()) {
+          const targetUserIndex = updatedUsers.findIndex(u => u.refCode.toUpperCase() === regReferralInput.trim().toUpperCase());
+          if (targetUserIndex !== -1) {
+            updatedUsers[targetUserIndex] = {
+              ...updatedUsers[targetUserIndex],
+              points: updatedUsers[targetUserIndex].points + 250,
+              referralsCount: updatedUsers[targetUserIndex].referralsCount + 1
+            };
+          } else {
+            setRegError("El código de referido ingresado no es válido (se registrará sin referido).");
+          }
+        }
+
+        const generatedCode = "REF-" + Math.random().toString(36).substr(2, 5).toUpperCase();
+        const newUser = {
+          id: "u_" + Date.now(),
+          username: regUsername.trim(),
+          email: regEmail.trim(),
+          game: regGame,
+          points: 0,
+          refCode: generatedCode,
+          referralsCount: 0,
+          completedMissions: []
+        };
+
+        updatedUsers.push(newUser);
+        setUsers(updatedUsers);
+        setCurrentUser(newUser);
+        setRegSuccess(`¡Te has registrado con éxito como ${newUser.username}! Tu código es: ${generatedCode}`);
+        
+        setRegEmail("");
+        setRegUsername("");
+        setRegReferralInput("");
+      };
+
+      const handleLogout = () => {
+        setCurrentUser(null);
+        setRegSuccess("");
+      };
+
+      // --- Autenticación de Administrador ---
+      const handleAdminLogin = (e) => {
+        e.preventDefault();
+        if (adminPassword === "admin123") {
+          setIsAdminAuthenticated(true);
+          setAdminPassword("");
+        } else {
+          alert("Contraseña incorrecta. Intenta con 'admin123'");
+        }
+      };
+
+      // --- Acciones de Comunidad ---
+      const handleVote = (postId, optionIndex) => {
+        if (!currentUser) {
+          alert("Debes estar registrado para votar en las encuestas.");
+          return;
+        }
+
+        setCommunityPosts(prevPosts => prevPosts.map(post => {
+          if (post.id !== postId) return post;
+          if (post.userVoted !== null) {
+            alert("Ya has votado en esta encuesta.");
+            return post;
+          }
+
+          const updatedOptions = [...post.pollOptions];
+          updatedOptions[optionIndex] = {
+            ...updatedOptions[optionIndex],
+            votes: updatedOptions[optionIndex].votes + 1
+          };
+
+          return {
+            ...post,
+            pollOptions: updatedOptions,
+            userVoted: optionIndex
+          };
+        }));
+      };
+
+      const handleReact = (postId, emoji) => {
+        if (!currentUser) {
+          alert("Inicia sesión o regístrate para reaccionar.");
+          return;
+        }
+
+        setCommunityPosts(prevPosts => prevPosts.map(post => {
+          if (post.id !== postId) return post;
+          
+          const userReactions = post.userReactions || [];
+          const alreadyReacted = userReactions.includes(emoji);
+          
+          const newReactions = { ...post.reactions };
+          let newUsersReactions = [...userReactions];
+
+          if (alreadyReacted) {
+            newReactions[emoji] = Math.max(0, (newReactions[emoji] || 1) - 1);
+            newUsersReactions = newUsersReactions.filter(r => r !== emoji);
+          } else {
+            newReactions[emoji] = (newReactions[emoji] || 0) + 1;
+            newUsersReactions.push(emoji);
+          }
+
+          return {
+            ...post,
+            reactions: newReactions,
+            userReactions: newUsersReactions
+          };
+        }));
+      };
+
+      // --- Crear publicación de comunidad (Admin) ---
+      const handleAddOptionField = () => {
+        if (newPostPollOptions.length < 5) {
+          setNewPostPollOptions([...newPostPollOptions, ""]);
+        }
+      };
+
+      const handlePollOptionChange = (index, value) => {
+        const updated = [...newPostPollOptions];
+        updated[index] = value;
+        setNewPostPollOptions(updated);
+      };
+
+      const handleCreateCommunityPost = (e) => {
+        e.preventDefault();
+        if (!newPostContent.trim()) return;
+
+        let postOptions = [];
+        if (newPostType === "poll") {
+          postOptions = newPostPollOptions
+            .filter(opt => opt.trim() !== "")
+            .map(opt => ({ text: opt, votes: 0 }));
+          if (postOptions.length < 2) {
+            alert("Una encuesta necesita al menos 2 opciones de respuesta.");
+            return;
+          }
+        }
+
+        const newPost = {
+          id: "p_" + Date.now(),
+          author: "Administrador 👑",
+          type: newPostType,
+          content: newPostContent,
+          image: newPostImage || null,
+          pollOptions: newPostType === "poll" ? postOptions : null,
+          userVoted: null,
+          reactions: { "🔥": 0, "💖": 0, "🎉": 0 },
+          userReactions: [],
+          date: "Hace unos instantes"
+        };
+
+        setCommunityPosts([newPost, ...communityPosts]);
+        setNewPostContent("");
+        setNewPostImage("");
+        setNewPostPollOptions(["", ""]);
+        alert("¡Publicado con éxito en el canal!");
+      };
+
+      const handleDeletePost = (id) => {
+        if (window.confirm("¿Seguro que deseas eliminar esta publicación?")) {
+          setCommunityPosts(communityPosts.filter(p => p.id !== id));
+        }
+      };
+
+      // --- Sorteos: Comprar Boletos ---
+      const handleEnterGiveaway = (giveawayId) => {
+        if (!currentUser) {
+          alert("Debes registrarte o iniciar sesión para participar.");
+          return;
+        }
+
+        const giveaway = giveaways.find(g => g.id === giveawayId);
+        if (!giveaway) return;
+
+        if (currentUser.points < giveaway.cost) {
+          alert(`Puntos insuficientes. Cada boleto cuesta ${giveaway.cost} puntos. Realiza misiones para ganar puntos.`);
+          return;
+        }
+
+        const updatedUser = { ...currentUser, points: currentUser.points - giveaway.cost };
+        setCurrentUser(updatedUser);
+        setUsers(users.map(u => u.id === currentUser.id ? updatedUser : u));
+
+        setGiveaways(giveaways.map(g => {
+          if (g.id === giveawayId) {
+            return { ...g, participants: [...g.participants, currentUser.id] };
+          }
+          return g;
+        }));
+
+        alert(`¡Adquiriste 1 boleto para: ${giveaway.title}!`);
+      };
+
+      // --- Sorteos: Modificar Premios (Admin) ---
+      const handleStartEditGiveaway = (g) => {
+        setEditingGiveaway(g.id);
+        setEditTitle(g.title);
+        setEditType(g.type);
+        setEditDescription(g.description);
+        setEditCost(g.cost);
+      };
+
+      const handleSaveGiveawayChanges = (e) => {
+        e.preventDefault();
+        setGiveaways(giveaways.map(g => {
+          if (g.id === editingGiveaway) {
+            return {
+              ...g,
+              title: editTitle,
+              type: editType,
+              description: editDescription,
+              cost: parseInt(editCost) || 100
+            };
+          }
+          return g;
+        }));
+        setEditingGiveaway(null);
+        alert("Premio modificado.");
+      };
+
+      // --- Realizar Sorteo Mensual (Admin) ---
+      const handleExecuteDraw = () => {
+        if (window.confirm("¿Estás seguro de que deseas ejecutar el sorteo mensual actual? Esto seleccionará al azar a los ganadores de cada uno de los 3 premios, los publicará en el historial y reiniciará las participaciones para el próximo mes.")) {
+          const newWinners = [];
+          const updatedGiveaways = giveaways.map(g => {
+            let winnerName = "Sin participantes";
+            if (g.participants.length > 0) {
+              const randomIndex = Math.floor(Math.random() * g.participants.length);
+              const winnerId = g.participants[randomIndex];
+              const winnerUser = users.find(u => u.id === winnerId);
+              winnerName = winnerUser ? `${winnerUser.username} (${winnerUser.email})` : "Jugador Anónimo";
+            }
+
+            newWinners.push({
+              id: "wh_" + Date.now() + Math.random(),
+              date: `Sorteo Mensual - ${new Date().toLocaleDateString('es-ES', { month: 'long', year: 'numeric' })}`,
+              prize: `${g.title} (${g.type})`,
+              winnerName: winnerName
+            });
+
+            return {
+              ...g,
+              participants: [],
+              winner: winnerName
+            };
+          });
+
+          setGiveaways(updatedGiveaways);
+          setWinnersHistory([...newWinners, ...winnersHistory]);
+          alert("¡Sorteo ejecutado con éxito!");
+        }
+      };
+
+      // --- Gestión de Misiones (Admin) ---
+      const handleStartEditMission = (m) => {
+        setEditingMiss
